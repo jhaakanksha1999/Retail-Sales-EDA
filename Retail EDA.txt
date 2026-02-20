@@ -1,0 +1,190 @@
+--  Exploratory Data Analysis (EDA) -  Retail Dataset
+
+Create table retail_data_staging
+like retail_dataset;
+
+Insert retail_data_staging
+select*
+from retail_dataset;
+
+select*
+from retail_data_staging;
+
+Select `Order_Date`
+from retail_data_staging;
+
+Alter table retail_data_staging
+modify column `order_Date` Date;
+
+-- 1 Which region generates highest revenue
+Select region,
+Round(sum(revenue),2) as total_revenue
+from retail_data_staging
+group by region
+order by total_revenue desc;
+
+-- 2 Which product category performs best
+select Product_Category,round(sum(Revenue),2) as total_revenue,
+dense_rank() over( order by round(sum(Revenue),2)  desc) as category_rank
+from retail_data_staging
+group by Product_Category;
+
+-- 3 Customer purchase behavior wrt Product_Category
+
+with t1 as (select 
+customer_ID,
+ Product_Category,
+ payment_Method,
+ Round(Sum(Revenue),2) as total_revenue
+from retail_data_staging
+group by 1,2,3)
+select t1.* ,
+row_number() over( partition by Product_Category order by total_revenue desc) as categ_rank
+from t1;
+
+-- 4 What is the average order value?
+Select 
+round(avg(revenue),1) as avg_order
+from retail_data_staging ;
+
+-- 5 What is the revenue contribution (%) by each region?
+with c1 as (
+select 
+region,
+ round(sum(Revenue),2) as sum_region
+from retail_data_staging
+group by region)
+, c2 as
+(select round(Sum(sum_region),2) as total -- calculating total revenue
+from c1)
+select c1.*,c2.*,round(sum_region*100/total,2) as perc_region
+from c1 join c2
+on 1=1;
+
+-- 6 Who are the top 5 customers by total revenue?
+ 
+ select  customer_ID,
+ sum(revenue) as total_revenue,
+ rank() over(order by sum(revenue) desc ) as top_cust
+ from retail_data_staging
+ group by Customer_ID
+ order by 2 desc
+ limit 5;
+ 
+ -- 7. What is the revenue per customer by region?
+select 
+Region,
+round(sum(revenue)/ count(distinct Customer_ID),2) as revenue_per_cust_reg
+from retail_data_staging
+group by 1
+order by 2 desc;
+
+-- 8. Segment customers into High / Medium / Low value.
+Select 
+customer_ID,
+sum(revenue) as total_revenue,
+case  when sum(revenue) > 500 Then "high"
+ when sum(revenue) between 200 and  500 Then "Medium"
+ Else "Low" End as seg_cust
+ from retail_data_staging
+ group by Customer_ID
+ order By sum(revenue) desc;
+ 
+ -- 9 What is the monthly revenue trend?
+ select
+ substring(order_date,1,7) as order_month,
+ round(sum(revenue),2) as total_revenue
+ from retail_data_staging
+ group by order_month
+ order by 1 desc;
+ 
+ -- 10. Which month recorded the highest sales?
+select
+substring(order_date,1,7) as order_month,
+round(sum(revenue),2) as total_revenue
+from retail_data_staging
+group by order_month
+order by total_revenue desc
+limit 1;
+
+-- 11. Calculate month-over-month revenue growth %.
+with c1 as (select
+			substring(order_date,1,7) as order_month,
+             round(sum(revenue),2) as total_revenue
+             from retail_data_staging
+             group by order_month)
+select 
+order_month,
+total_revenue,
+lag(total_revenue,1) over(order By order_month) as prev_rev,
+round((total_revenue-lag(total_revenue,1) over(order By order_month))*100/lag(total_revenue,1) over(order By order_month),2) as mom_growth
+from c1
+group by Order_month
+order by order_month desc;
+
+-- 12. Which product category has the highest average order value?
+Select 
+Product_Category,
+round(avg(revenue),2) as avg_revenue
+from retail_data_staging
+group by Product_Category
+order by avg_revenue desc;
+
+-- 13. What is the most preferred payment method?
+select 
+payment_method,
+count(*) as no_of_usage
+from retail_data_staging
+group by Payment_Method
+order by count(*) desc;
+
+-- 14. Which payment method generates the highest revenue?
+select
+payment_method,
+round(sum(revenue)) as total_revenue
+from retail_data_staging
+group by Payment_Method
+order by total_revenue desc;
+
+-- 15 Find Customers Contributing to 80% of Revenue
+            with rev_cust as(
+            select customer_id,
+           round( sum(revenue),2) as total_revenue
+            from retail_data_staging
+            group by customer_id),
+            c2 as (
+            select customer_id,total_revenue,
+            rank() over( order by total_revenue desc) as rank_cust
+            from rev_cust),
+            c3 as ( select c2.*,
+            sum(total_revenue) over( order by rank_cust ) as cum_rev
+            from c2)
+            select customer_Id, total_revenue,cum_rev
+            from c3
+            where cum_rev <= 0.8*(select sum(revenue) from retail_data_staging); -- 323589.63
+            
+            
+         
+            
+         
+            
+            
+            
+
+
+
+
+ 
+
+
+ 
+
+
+
+
+
+
+
+ 
+
+
